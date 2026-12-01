@@ -132,7 +132,7 @@ MacSignal 修改这些文件来添加 hook：
 
 - **Codex**：每轮结束时，从 Codex 自己的会话日志里读，所以需要先批准 hook（见[接入 agent](#接入-agent)）。
 - **Claude Code**：每 5 分钟从 Claude Code 的 `/usage` 命令所用的同一个服务读取。MacSignal 和 Claude Code 一样，用 `security` 命令从钥匙串的「Claude Code-credentials」读取登录信息，不会弹出钥匙串对话框；接入 Claude Code 并勾选「AI 额度」即表示允许。登录信息只发给 Anthropic 的用量服务，不写进日志，也不会被改动。
-  - 只用 Claude 桌面端时，这份登录几小时后会过期。这时 MacSignal 让 Claude Code 自己续上：先运行 `claude mcp list`（不消耗额度），不行再发一个极小的请求给最小的模型（约 650 token，最多每 8 小时一次）。两者都带上系统设置里的代理。
+  - 只用 Claude 桌面端时，这份登录几小时后会过期。这时 MacSignal 让 Claude Code 自己续上：先运行 `claude mcp list`（不消耗额度），不行再发一个极小的请求给最小的模型（约 650 token，最多每 8 小时一次）。两者都带上系统设置里的代理。Claude Code 自己也续不上时会退出登录，菜单里会提示重新登录（在终端运行 `claude` 后输入 `/login`）。
   - MacSignal 还会在 `~/.claude/settings.json` 里加一条不输出任何内容的 `statusLine` 命令，让你在终端里使用时额度随之更新。你已经有自己的状态栏时，MacSignal 会保留它，并继续每 5 分钟读取额度。
 
 ## 设置

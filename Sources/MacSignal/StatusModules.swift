@@ -80,6 +80,8 @@ struct Readings: Equatable {
     /// Hooked agents that report quota, in drawing order ("codex", "claude").
     var quotaAgents: [String] = []
     var quota: [String: AgentQuota] = [:]
+    /// Claude Code is signed out: its quota stays as last read until the user signs in again.
+    var claudeSignedOut = false
     /// Each lamp lit [waiting, working, unread done]; nil without an agent hooked up.
     var lamps: [Bool]?
     /// The red lamp is in the dark half of a blink.
@@ -106,8 +108,12 @@ extension Readings {
             lines.append(L("Power: ", "功耗：") + (snapshot.power.map(Self.describe) ?? sampling))
         }
         for agent in quotaAgents {
-            guard let quota = quota[agent] else { continue }
             let name = agentNames.first { $0.id == agent }?.name ?? agent
+            if agent == "claude", claudeSignedOut {
+                lines.append(L("\(name) usage: ", "\(name) 额度：") + Self.signInAgain)
+                continue
+            }
+            guard let quota = quota[agent] else { continue }
             let age = Int(now.timeIntervalSince1970 - quota.captured) / 60
             let updated = age < 1 ? L("updated just now", "刚刚更新")
                 : age < 60 ? L("updated \(age) min ago", "\(age) 分钟前更新") : L("updated \(age / 60) hr ago", "\(age / 60) 小时前更新")
@@ -115,6 +121,8 @@ extension Readings {
         }
         return lines
     }
+
+    static var signInAgain: String { L("sign in again: run claude in Terminal, then /login", "需重新登录：终端运行 claude 后输入 /login") }
 
     /// 「Total 11.4 W · Battery 86%, charging, 40 min until full」
     static func describe(_ p: PowerReading) -> String {

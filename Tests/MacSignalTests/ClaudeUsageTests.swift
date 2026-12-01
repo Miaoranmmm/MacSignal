@@ -41,6 +41,8 @@ final class ClaudeUsageTests: XCTestCase {
         XCTAssertEqual(login(#"{"accessToken": "tok", "expiresAt": 1799999990000}"#), .expired)
         guard case .none = login(#"{"refreshToken": "r"}"#) else { return XCTFail("login without a token used") }
         guard case .none = ClaudeUsage.login(fromCredentials: json("not json"), now: now) else { return XCTFail() }
+        // What Claude Code leaves when it could not renew its login: signed out.
+        XCTAssertEqual(login(#"{"accessToken": "", "refreshToken": "", "expiresAt": 1799999990000}"#), .signedOut)
         // No expiry stored: used, and the service decides.
         XCTAssertEqual(login(#"{"accessToken": "tok"}"#), .token("tok"))
     }
@@ -74,6 +76,8 @@ final class ClaudeUsageTests: XCTestCase {
         try renew(after: 8 * 3600 - 1, logins: [.expired], succeeds: false, commands: ["mcp list"])
         try renew(after: 8 * 3600 - 1, logins: [.token("renewed")], succeeds: true, commands: ["mcp list"])
         try renew(after: 8 * 3600, logins: [.expired, .token("renewed")], succeeds: true, commands: ["mcp list", "-p"])
+        // Claude Code dropped the login it could not renew: no model request, which could not renew it either.
+        try renew(after: 24 * 3600, logins: [.signedOut], succeeds: false, commands: ["mcp list"])
     }
 
     func testClaudeCodeIsGivenTheSystemProxy() {

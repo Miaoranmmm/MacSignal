@@ -185,6 +185,8 @@ next use.
     asks Claude Code to renew it itself: first with `claude mcp list`, which uses no quota, and
     if that does not help, with a one-word request to the smallest model (about 650 tokens, at
     most once every 8 hours, even across MacSignal restarts). Both run with your system proxy.
+    When Claude Code can no longer renew it, it signs out, and the menu says to sign in again
+    (run `claude` in Terminal, then `/login`).
   - MacSignal also adds a silent `statusLine` command to `~/.claude/settings.json` so usage
     updates while you work in the terminal. If you already have your own status line, MacSignal
     leaves it in place and continues reading usage every 5 minutes.

@@ -55,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         claudeUsage.onQuota = { [weak self] quota in
             if self?.quota.apply(quota) == true { self?.updateStatus() }
         }
+        claudeUsage.onSignedOutChange = { [weak self] in self?.updateStatus() }
         mouseTap.onInterrupted = { [weak self] in self?.reconcileMouseTap() }
         reconcileMouseTap()
         refreshHooks()
@@ -373,6 +374,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var r = Readings(snapshot: snapshot)
         r.quotaAgents = ["codex", "claude"].filter { hookedAgents.contains($0) }
         r.quota = quota.byAgent
+        r.claudeSignedOut = claudeUsage.signedOut
         r.lamps = agentsHooked ? receiver.sessions.counts.map { $0 > 0 } : nil
         r.redDimmed = redDimmed
         return r

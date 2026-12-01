@@ -104,6 +104,13 @@ final class MenuDetailsTests: XCTestCase {
         content.update(r, now: now.addingTimeInterval(2 * 86400))
         XCTAssertTrue(rows(menu).contains("Claude Code | \(AgentQuota.allReset)"))
         XCTAssertTrue(rows(menu).contains("Codex | \(AgentQuota.allReset)"))
+
+        // Claude Code signed out: one row saying how to sign in again instead of the last reading.
+        r.claudeSignedOut = true
+        content.update(r, now: now)
+        XCTAssertEqual(rows(menu).filter { $0.hasPrefix("Claude Code") }, ["Claude Code | 需重新登录：终端运行 claude 后输入 /login"])
+        XCTAssertTrue(r.tooltipLines(now: now).contains("Claude Code 额度：需重新登录：终端运行 claude 后输入 /login"))
+        XCTAssertTrue(rows(menu).contains { $0.hasPrefix("Codex · 本周 | 26% · ") })
     }
 
     func testAgentSessionsOnlyWithTheLight() {

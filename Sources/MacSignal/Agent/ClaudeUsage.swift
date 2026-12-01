@@ -15,6 +15,11 @@ final class ClaudeUsage {
 
     /// Called on the main thread with each quota read.
     var onQuota: ((AgentQuota) -> Void)?
+    /// Called on the main thread when `signedOut` changes.
+    var onSignedOutChange: (() -> Void)?
+    /// Claude Code has no login (signed out, or its login could no longer be renewed and it dropped
+    /// it): only signing in again in Claude Code brings the quota back.
+    private(set) var signedOut = false
     private var busy = false
     private var lastError: String?
 
@@ -30,9 +35,15 @@ final class ClaudeUsage {
     }
 
     private func request(_ login: Login) {
+        if signedOut != (login == .signedOut) {
+            signedOut.toggle()
+            onSignedOutChange?()
+        }
         switch login {
         case .none(let why):
             finish(error: why)
+        case .signedOut:
+            finish(error: "Claude Code is signed out")
         case .expired:
             finish(error: "the Claude Code login has expired and Claude Code did not renew it")
         case .token(let token):
@@ -68,8 +79,11 @@ final class ClaudeUsage {
 
     enum Login: Equatable {
         case token(String)
-        /// No login to use now (none, unreadable); tried again next time.
+        /// The login could not be read now; tried again next time.
         case none(String)
+        /// No login in the keychain, or one without a token: Claude Code drops its tokens when it can
+        /// no longer renew them.
+        case signedOut
         case expired
     }
 
@@ -103,9 +117,15 @@ final class ClaudeUsage {
                 defaults.set(attempt, forKey: key)
             }
             run(arguments)
-            if case .token = readLogin() {
+            switch readLogin() {
+            case .token:
                 agentLog("Claude Code renewed its login after `claude \(arguments[0] == "-p" ? "-p" : arguments.joined(separator: " "))`")
                 return true
+            case .signedOut:
+                // It could not renew it and dropped it: a model request would not renew it either.
+                return false
+            case .expired, .none:
+                continue
             }
         }
         return false
@@ -138,7 +158,7 @@ final class ClaudeUsage {
         }
         switch result.status {
         case 0: return login(fromCredentials: result.output)
-        case 44: return .none("no Claude Code login in the keychain")
+        case 44: return .signedOut
         default: return .none("reading the Claude Code login failed: security exited \(result.status)")
         }
     }
@@ -180,9 +200,10 @@ final class ClaudeUsage {
     static func login(fromCredentials data: Data, now: Date = Date()) -> Login {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let oauth = object["claudeAiOauth"] as? [String: Any],
-              let token = oauth["accessToken"] as? String, !token.isEmpty else {
+              let token = oauth["accessToken"] as? String else {
             return .none("the Claude Code login has no access token")
         }
+        guard !token.isEmpty else { return .signedOut }
         if let expires = (oauth["expiresAt"] as? NSNumber)?.doubleValue,
            expires / 1000 <= now.timeIntervalSince1970 {
             return .expired

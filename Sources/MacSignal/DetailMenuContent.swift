@@ -89,6 +89,7 @@ final class DetailMenuContent {
         case .quota:
             return r.quotaAgents.flatMap { agent -> [(String, String)] in
                 let name = agentNames.first { $0.id == agent }?.name ?? agent
+                if agent == "claude", r.claudeSignedOut { return [(name, Readings.signInAgain)] }
                 guard let quota = r.quota[agent] else { return [(name, L("Shown after use", "使用后显示"))] }
                 let live = quota.live(at: now)
                 guard !live.isEmpty else { return [(name, AgentQuota.allReset)] }

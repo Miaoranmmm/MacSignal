@@ -6,7 +6,7 @@
 
 **在菜单栏一眼看清你的 Mac 和你的 coding agent。**
 
-网速、CPU、内存、功耗；Claude Code、Codex、iCode 哪个会话在等你；AI 订阅额度还剩多少。
+网速、CPU、内存、功耗；Claude Code、Codex、iCode、Antigravity 哪个会话在等你；AI 订阅额度还剩多少。
 
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-000000?logo=apple&logoColor=white) ![Swift 5.9](https://img.shields.io/badge/Swift-5.9-F05138?logo=swift&logoColor=white) ![No dependencies](https://img.shields.io/badge/dependencies-none-2ea44f)
 
@@ -17,9 +17,9 @@
 ## 为什么用 MacSignal
 
 - **agent 需要你时马上知道。** 菜单栏里的三色红绿灯：有会话在等你批准，红灯立刻亮，不用再挨个翻终端标签页。
-- **额度用完前就看得到。** Claude Code 和 Codex 的用量就在 CPU、内存旁边，重置时间点开就有。
+- **额度用完前就看得到。** Claude Code、Codex 和 Antigravity 的用量就在 CPU、内存旁边，重置时间点开就有。
 - **小巧的系统监视器。** 网速、CPU、内存、功耗挤在一个紧凑的菜单栏项里，跟随浅色 / 深色菜单栏。悬停看详情，点开看占用最高的进程。
-- **轻量、本地。** Swift + AppKit 原生编写，没有第三方依赖、程序坞图标和后台服务，不需要管理员权限。除了[下文](#ai-额度)说明的 Claude Code 用量请求，没有任何数据离开你的 Mac。
+- **轻量、本地。** Swift + AppKit 原生编写，没有第三方依赖、程序坞图标和后台服务，不需要管理员权限。除了[下文](#ai-额度)说明的 Claude Code 和 Antigravity 用量请求，没有任何数据离开你的 Mac。
 - **中英文界面**，跟随系统语言。
 
 ## 支持的 agent
@@ -29,6 +29,7 @@
 | [Claude Code](https://www.anthropic.com/claude-code) | ✓ | ✓ |
 | [Codex](https://openai.com/codex) | ✓ | ✓ |
 | [iCode](https://github.com/openJiuwen-ai/iCode) | ✓ | — |
+| [Antigravity](https://antigravity.google) | ✓ | ✓ |
 
 MacSignal 通过各个 agent 自己的 hook 接入：不套壳，不改 agent 的程序。见[接入 agent](#接入-agent)。
 
@@ -106,9 +107,10 @@ MACSIGNAL_SIGN_IDENTITY="Apple Development: Your Name (TEAMID)" ./scripts/instal
 
 ## 接入 agent
 
-1. 在「设置 › Agent」里勾选 Claude Code、Codex 或 iCode。本机没装的 agent 是灰的。
+1. 在「设置 › Agent」里勾选 Claude Code、Codex、iCode 或 Antigravity。本机没装的 agent 是灰的。
 2. 重启对应的 agent。
 3. **仅 Codex：** Codex 只运行你批准过的 hook。打开 Codex，在它提示时批准 MacSignal 的 hook。批准前不会显示 Codex 的会话，也读不到 Codex 的额度。hook 命令变化后（例如移动了`MacSignal.app`），Codex 会要求重新批准。
+4. **Antigravity：** 它的 hook 没有“弹出授权”的事件，所以会话在等你授权时仍显示工作中，只有 agent 主动向你提问时才亮红灯。
 
 MacSignal 修改这些文件来添加 hook：
 
@@ -117,6 +119,7 @@ MacSignal 修改这些文件来添加 hook：
 | Claude Code | `~/.claude/settings.json` |
 | Codex | `~/.codex/hooks.json`，以及 `~/.codex/config.toml` 里的 `[features] hooks = true` |
 | iCode | `~/.chrys/hooks/hooks.yaml` |
+| Antigravity | `~/.gemini/config/hooks.json`（Antigravity 应用和它的 `agy` 命令行共用） |
 
 第一次修改前，原文件备份为 `<文件名>.bak-macsignal`。取消勾选只移除 MacSignal 自己加的 hook，并立即清掉该 agent 的会话。配置无法读取或 hook 写法无法识别时，MacSignal 会提示错误并保留原文件。Codex 用其他写法定义 `features` 时，请在 `config.toml` 的 `[features]` 表中设置 `hooks = true`，再接入 MacSignal 的 hook。
 
@@ -128,12 +131,13 @@ MacSignal 修改这些文件来添加 hook：
 
 ## AI 额度
 
-在「设置 › 显示」里勾选「AI 额度」，接入 Claude Code 或 Codex 后才会出现。只有订阅账号才有额度（例如 Claude Pro / Max，或带 Codex 的 ChatGPT 套餐）。菜单栏这一格显示用得最多的那个窗口，菜单里列出每个窗口和它的重置时间。所有窗口都过了重置时间后显示「—」，等下一次使用。
+在「设置 › 显示」里勾选「AI 额度」，接入 Claude Code、Codex 或 Antigravity 后才会出现（Antigravity 还需要装有它的命令行 `agy`）。只有订阅账号才有额度（例如 Claude Pro / Max，或带 Codex 的 ChatGPT 套餐）。菜单栏这一格显示用得最多的那个窗口，菜单里列出每个窗口和它的重置时间。所有窗口都过了重置时间后显示「—」，等下一次使用。
 
 - **Codex**：每轮结束时，从 Codex 自己的会话日志里读，所以需要先批准 hook（见[接入 agent](#接入-agent)）。
 - **Claude Code**：每 5 分钟从 Claude Code 的 `/usage` 命令所用的同一个服务读取。MacSignal 和 Claude Code 一样，用 `security` 命令从钥匙串的「Claude Code-credentials」读取登录信息，不会弹出钥匙串对话框；接入 Claude Code 并勾选「AI 额度」即表示允许。登录信息只发给 Anthropic 的用量服务，不写进日志，也不会被改动。
   - 只用 Claude 桌面端时，这份登录几小时后会过期。这时 MacSignal 让 Claude Code 自己续上：先运行 `claude mcp list`（不消耗额度），不行再发一个极小的请求给最小的模型（约 650 token，最多每 8 小时一次）。两者都带上系统设置里的代理。Claude Code 自己也续不上时会退出登录，菜单里会提示重新登录（在终端运行 `claude` 后输入 `/login`）。
   - MacSignal 还会在 `~/.claude/settings.json` 里加一条不输出任何内容的 `statusLine` 命令，让你在终端里使用时额度随之更新。你已经有自己的状态栏时，MacSignal 会保留它，并继续每 5 分钟读取额度。
+- **Antigravity**：每 5 分钟用 `agy usage --json` 读取，所以需要装有 Antigravity 命令行（`agy`）。Antigravity 按模型分组（Gemini；Claude 和 GPT），每组各有 5 小时和本周两个窗口；菜单里写明是哪一组，还没用过的组不列出。`agy` 未登录时菜单会提示（终端运行 `agy` 登录）。
 
 ## 设置
 
@@ -142,7 +146,7 @@ MacSignal 修改这些文件来添加 hook：
 | 设置 | 作用 | 默认 |
 | --- | --- | --- |
 | **防止睡眠**（主菜单） | 阻止系统空闲睡眠，电池和电源下都有效；显示器仍可以关闭。 | 关 |
-| **Agent** › Claude Code / Codex / iCode | 在对应 agent 里添加或移除 MacSignal 的 hook（[详情](#接入-agent)），之后重启 agent。 | 关 |
+| **Agent** › Claude Code / Codex / iCode / Antigravity | 在对应 agent 里添加或移除 MacSignal 的 hook（[详情](#接入-agent)），之后重启 agent。 | 关 |
 | **Agent** › 清空会话列表 | 清空会话列表，列表里有会话时才出现。 | — |
 | **鼠标** › 传统滚动 | 只反转鼠标滚轮的方向，触控板保持自然滚动。 | 关 |
 | **鼠标** › 侧键切换桌面 | 鼠标的后退 / 前进键切换到左边 / 右边的桌面。 | 关 |
@@ -150,7 +154,7 @@ MacSignal 修改这些文件来添加 hook：
 | **显示** › CPU | 总体 CPU 使用率。 | 开 |
 | **显示** › 内存 | 已用内存。 | 开 |
 | **显示** › 功耗 | 整机功耗。只在能读到功耗的 Mac（如笔记本）上出现。 | 关 |
-| **显示** › AI 额度 | Claude Code 和 Codex 的额度（[详情](#ai-额度)），接入其中一个后出现。 | 关 |
+| **显示** › AI 额度 | Claude Code、Codex 和 Antigravity 的额度（[详情](#ai-额度)），接入其中一个后出现（Antigravity 还需要装有 `agy`）。 | 关 |
 | **显示** › 红绿灯 | agent 会话状态灯，接入 agent 后出现。 | 开 |
 | **显示** › 显示数字 | CPU、内存和 AI 额度显示百分比而不是进度条。 | 关 |
 | **显示** › 刷新间隔 | 读数多久更新一次：0.5、1、2、3、5 或 10 秒。 | 1 秒 |

@@ -1,18 +1,16 @@
 import AppKit
 
 /// The icon in front of each session in the menu, telling apart sessions of different agents in
-/// the same project: Claude Code and Codex show their app's icon, iCode the 「iC」 of its startup
-/// logo. An agent whose app isn't installed gets a blank one, which keeps the rows aligned.
+/// the same project: Claude Code, Codex and Antigravity show their app's icon (agentApps), iCode the
+/// 「iC」 of its startup logo. An agent whose app isn't installed gets a blank one, which keeps the rows aligned.
 enum AgentIcons {
     static let size = NSSize(width: 16, height: 16)
 
-    /// The apps whose icons stand for their agents.
-    private static let apps = ["claude": "com.anthropic.claudefordesktop", "codex": "com.openai.codex"]
     private static var cache: [String: NSImage] = [:]
 
     static func image(for agent: String) -> NSImage {
         if let image = cache[agent] { return image }
-        let image = agent == "icode" ? icode() : appIcon(apps[agent]) ?? NSImage(size: size)
+        let image = agent == "icode" ? icode() : appIcon(agentApps[agent]) ?? NSImage(size: size)
         image.accessibilityDescription = agentNames.first { $0.id == agent }?.name ?? agent
         cache[agent] = image
         return image

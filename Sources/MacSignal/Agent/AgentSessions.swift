@@ -1,7 +1,7 @@
 // Agent sessions reported by the hooks.
 import Foundation
 
-/// Claude Code / Codex / iCode sessions reported by `MacSignal hook` as "J:{json}".
+/// Claude Code / Codex / iCode / Antigravity sessions reported by `MacSignal hook` as "J:{json}".
 final class AgentSessions {
     enum State: String {
         case waiting, working, done
@@ -24,7 +24,7 @@ final class AgentSessions {
         var host = ""
         /// Bundle id of the app running the session (Claude, Terminal, iTerm, VS Code...).
         var app = ""
-        /// "claude", "codex" or "icode".
+        /// "claude", "codex", "icode" or "antigravity".
         var agent = "claude"
         /// First line of the prompt that started the current turn.
         var title = ""

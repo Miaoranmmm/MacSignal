@@ -6,8 +6,8 @@
 
 **Your Mac and your coding agents, at a glance from the menu bar.**
 
-Network, CPU, memory and power, plus which of your Claude Code, Codex and iCode sessions is
-waiting for you, and how much of your AI subscription is left.
+Network, CPU, memory and power, plus which of your Claude Code, Codex, iCode and Antigravity
+sessions is waiting for you, and how much of your AI subscription is left.
 
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-000000?logo=apple&logoColor=white)
 ![Swift 5.9](https://img.shields.io/badge/Swift-5.9-F05138?logo=swift&logoColor=white)
@@ -21,13 +21,13 @@ English | [简体中文](README.zh.md)
 
 - **Know when an agent needs you.** A three-lamp traffic light in the menu bar turns red the
   moment a session waits for your approval, so you can stop checking terminal tabs.
-- **See your AI limits before you hit them.** Claude Code and Codex usage sits next to CPU and
-  memory, with reset times one click away.
+- **See your AI limits before you hit them.** Claude Code, Codex and Antigravity usage sits next to
+  CPU and memory, with reset times one click away.
 - **A system monitor that stays small.** Network, CPU, memory and power in a compact item that
   follows the light or dark menu bar. Hover for details, click for the top processes.
 - **Lightweight and local.** Native Swift and AppKit, no third-party dependencies, no Dock icon,
-  no admin rights, no background service. Nothing leaves your Mac except the Claude Code usage
-  requests to Anthropic described [below](#ai-usage).
+  no admin rights, no background service. Nothing leaves your Mac except the Claude Code and
+  Antigravity usage requests described [below](#ai-usage).
 - **English and Simplified Chinese**, following your system languages.
 
 ## Supported agents
@@ -37,6 +37,7 @@ English | [简体中文](README.zh.md)
 | [Claude Code](https://www.anthropic.com/claude-code) | ✓ | ✓ |
 | [Codex](https://openai.com/codex) | ✓ | ✓ |
 | [iCode](https://github.com/openJiuwen-ai/iCode) | ✓ | — |
+| [Antigravity](https://antigravity.google) | ✓ | ✓ |
 
 MacSignal connects to each agent through the agent's own hooks: no wrappers, no patched
 binaries. See [Connecting agents](#connecting-agents).
@@ -132,13 +133,16 @@ and `build/` is replaced on every build.
 
 ## Connecting agents
 
-1. Open **Settings › Agents** and tick Claude Code, Codex or iCode. Agents not found on this Mac
-   are grayed out.
+1. Open **Settings › Agents** and tick Claude Code, Codex, iCode or Antigravity. Agents not found on
+   this Mac are grayed out.
 2. Restart the agent.
 3. **Codex only:** Codex runs a new hook only after you approve it. Open Codex and approve the
    MacSignal hooks when it asks. Until then Codex sessions do not appear and Codex usage is not
    read. Codex asks again whenever the hook command changes, for example after you move
    `MacSignal.app`.
+4. **Antigravity:** its hooks have no event for a permission dialog, so a session waiting for
+   your approval still shows as working; only a question the agent asks you turns the light
+   red.
 
 MacSignal adds its hooks to these files:
 
@@ -147,6 +151,7 @@ MacSignal adds its hooks to these files:
 | Claude Code | `~/.claude/settings.json` |
 | Codex | `~/.codex/hooks.json`, and `[features] hooks = true` in `~/.codex/config.toml` |
 | iCode | `~/.chrys/hooks/hooks.yaml` |
+| Antigravity | `~/.gemini/config/hooks.json` (used by both the Antigravity app and its `agy` CLI) |
 
 Before the first change, the original file is backed up as `<file>.bak-macsignal`. Unticking an
 agent removes only the hooks MacSignal added and clears that agent's sessions immediately.
@@ -168,7 +173,8 @@ and mark it read, or use **Mark All as Read**.
 
 ## AI usage
 
-Tick **AI Usage** under **Settings › Display**. It appears once Claude Code or Codex is connected.
+Tick **AI Usage** under **Settings › Display**. It appears once Claude Code, Codex or Antigravity is
+connected (Antigravity also needs its CLI, `agy`).
 Usage exists only for subscription accounts (for example Claude Pro / Max, or a ChatGPT plan
 with Codex). The cell shows the window you have used the most of; the menu lists every window
 with its reset time. When every window has passed its reset time the cell shows `—` until the
@@ -190,6 +196,10 @@ next use.
   - MacSignal also adds a silent `statusLine` command to `~/.claude/settings.json` so usage
     updates while you work in the terminal. If you already have your own status line, MacSignal
     leaves it in place and continues reading usage every 5 minutes.
+- **Antigravity**: read every 5 minutes with `agy usage --json`, so it needs the Antigravity CLI
+  (`agy`) installed. Antigravity has a 5-hour and a weekly window for each group of models
+  (Gemini; Claude and GPT); the menu names the group, and a group you have not used yet is not
+  listed. If `agy` is not signed in, the menu says so (run `agy` in Terminal to sign in).
 
 ## Settings
 
@@ -199,7 +209,7 @@ Sleep**, which is off again after MacSignal restarts.
 | Setting | What it does | Default |
 | --- | --- | --- |
 | **Prevent Sleep** (main menu) | Keeps the Mac from sleeping when idle, on battery or power. The display can still turn off. | Off |
-| **Agents** › Claude Code / Codex / iCode | Adds or removes MacSignal's hooks in that agent ([details](#connecting-agents)). Restart the agent afterwards. | Off |
+| **Agents** › Claude Code / Codex / iCode / Antigravity | Adds or removes MacSignal's hooks in that agent ([details](#connecting-agents)). Restart the agent afterwards. | Off |
 | **Agents** › Clear Session List | Empties the session list. Shown while it has sessions. | — |
 | **Mouse** › Classic Mouse Scrolling | Reverses the scroll direction of a mouse wheel only; the trackpad keeps natural scrolling. | Off |
 | **Mouse** › Side Button Desktop Switching | The mouse's back and forward buttons switch to the desktop on the left and right. | Off |
@@ -207,7 +217,7 @@ Sleep**, which is off again after MacSignal restarts.
 | **Display** › CPU | Overall CPU usage. | On |
 | **Display** › Memory | Memory in use. | On |
 | **Display** › Power | Whole-machine power draw. Offered on Macs that report it, such as laptops. | Off |
-| **Display** › AI Usage | Claude Code and Codex usage ([details](#ai-usage)). Offered once one of them is connected. | Off |
+| **Display** › AI Usage | Claude Code, Codex and Antigravity usage ([details](#ai-usage)). Offered once one of them is connected (Antigravity also needs `agy`). | Off |
 | **Display** › Traffic Light | The agent session lamps. Offered once an agent is connected. | On |
 | **Display** › Show Numbers | Percentages instead of bars for CPU, memory and AI usage. | Off |
 | **Display** › Refresh Interval | How often readings update: 0.5, 1, 2, 3, 5 or 10 seconds. | 1 second |

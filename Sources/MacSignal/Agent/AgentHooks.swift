@@ -1,9 +1,15 @@
 // Agent side: the `hook` subcommand the agents run, and installing those hooks into
-// Claude Code / Codex / iCode config files.
+// Claude Code / Codex / iCode / Antigravity config files.
 import AppKit
 
 /// Agents that report sessions, as (id used by the hooks, display name).
-let agentNames: [(id: String, name: String)] = [("claude", "Claude Code"), ("codex", "Codex"), ("icode", "iCode")]
+let agentNames: [(id: String, name: String)] = [("claude", "Claude Code"), ("codex", "Codex"), ("icode", "iCode"),
+                                                ("antigravity", "Antigravity")]
+
+/// The desktop apps of the agents that have one: their icons stand for the agents, and an installed
+/// app counts as the agent being set up.
+let agentApps = ["claude": "com.anthropic.claudefordesktop", "codex": "com.openai.codex",
+                 "antigravity": "com.google.antigravity"]
 
 /// `MacSignal hook <working|waiting|notify|done|end> [agent]`: reports this session's state to the
 /// running app as "J:" + JSON (state, session, host, app, agent, project, title, pid, start; see Sessions.Report).
@@ -12,7 +18,7 @@ func runHook(_ args: [String]) -> Never {
     guard var state = args.first, ["working", "waiting", "notify", "done", "end"].contains(state) else { exit(0) }
     let agent = args.dropFirst().first ?? "claude"
     let env = ProcessInfo.processInfo.environment
-    // iCode passes the event as a file; Claude Code and Codex pipe it on stdin.
+    // iCode passes the event as a file; Claude Code, Codex and Antigravity pipe it on stdin.
     var data: Data?
     if let file = env["CHRYS_HOOK_PAYLOAD_FILE"] {
         data = FileManager.default.contents(atPath: file)
@@ -20,12 +26,10 @@ func runHook(_ args: [String]) -> Never {
         data = FileHandle.standardInput.readDataToEndOfFile()
     }
     let payload = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
-    if state == "notify" {
-        // idle_prompt fires ~60 s after a finished turn; that session is done, not waiting on you.
-        if ["idle_prompt", "auth_success"].contains(payload["notification_type"] as? String) { exit(0) }
-        state = "waiting"
-    }
-    let session = (payload["session_id"] as? String) ?? (payload["thread_id"] as? String) ?? "unknown"
+    guard let reported = hookState(state, payload: payload) else { exit(0) }
+    state = reported
+    let session = (payload["session_id"] as? String) ?? (payload["thread_id"] as? String)
+        ?? (payload["conversationId"] as? String) ?? "unknown"
     // Searching the sessions folder by id is slow, so only when the reviewer has to be known.
     let transcript = agent == "codex" && (state == "waiting" || state == "done")
         ? codexTranscript(session: session, given: payload["transcript_path"] as? String, search: state == "waiting") : nil
@@ -39,8 +43,10 @@ func runHook(_ args: [String]) -> Never {
     // Where the session lives, so the menu can jump to it.
     let host = agent == "claude" ? env["CLAUDE_CODE_HOST_SESSION_ID"] ?? "" : ""
     let app = env["__CFBundleIdentifier"] ?? ""
-    // The task: the prompt that starts the turn (Claude Code / Codex UserPromptSubmit, iCode before_turn).
-    let prompt = (payload["prompt"] as? String) ?? (payload["user_text"] as? String) ?? ""
+    // The task: the prompt that starts the turn (Claude Code / Codex UserPromptSubmit, iCode before_turn;
+    // Antigravity passes its latest prompt with every event).
+    let prompt = (payload["prompt"] as? String) ?? (payload["user_text"] as? String)
+        ?? (payload["lastUserInput"] as? String) ?? ""
     let firstLine = prompt.split(whereSeparator: \.isNewline).first.map { String($0.trimmingCharacters(in: .whitespaces).prefix(80)) } ?? ""
     // Agents inject their own turns (<task-notification>, <command-message>...): keep the last real task.
     let title = firstLine.hasPrefix("<") ? "" : firstLine
@@ -51,6 +57,17 @@ func runHook(_ args: [String]) -> Never {
     guard let json = try? JSONSerialization.data(withJSONObject: report) else { exit(0) }
     sendToApp("J:" + String(decoding: json, as: UTF8.self))
     exit(0)
+}
+
+/// The state an event reports; nil reports nothing.
+func hookState(_ state: String, payload: [String: Any]) -> String? {
+    if state == "notify" {
+        // idle_prompt fires ~60 s after a finished turn; that session is done, not waiting on you.
+        return ["idle_prompt", "auth_success"].contains(payload["notification_type"] as? String) ? nil : "waiting"
+    }
+    // Antigravity also stops when you cancel the turn: nothing to tell you, so the session leaves the
+    // list until its next prompt.
+    return state == "done" && payload["terminationReason"] as? String == "USER_CANCELED" ? "end" : state
 }
 
 /// Read the latest quota from the transcript once the turn finishes.
@@ -138,6 +155,13 @@ struct Integration {
         case "codex":
             return [("UserPromptSubmit", "working", nil), ("PostToolUse", "working", nil),
                     ("PermissionRequest", "waiting", nil), ("Stop", "done", nil), ("SessionEnd", "end", nil)]
+        case "antigravity":
+            // Before every model call. A question is answered before the next call unless a tool called
+            // with it still runs, hence the hook after it. Antigravity has no event for a permission
+            // dialog or the session's end; the matcher (a tool name pattern) is what puts an event's
+            // handlers in a group.
+            return [("PreInvocation", "working", nil), ("PreToolUse", "waiting", "ask_question"),
+                    ("PostToolUse", "working", "ask_question"), ("Stop", "done", nil)]
         default:  // iCode; the matcher is a tool name
             return [("before_turn", "working", nil), ("after_tool_call", "working", nil),
                     ("approval_resolved", "working", nil), ("approval_requested", "waiting", nil),
@@ -146,16 +170,30 @@ struct Integration {
         }
     }
 
-    var configDir: String { Integration.home + ["claude": "/.claude", "codex": "/.codex", "icode": "/.chrys"][id]! }
+    var configDir: String {
+        Integration.home + ["claude": "/.claude", "codex": "/.codex", "icode": "/.chrys", "antigravity": "/.gemini/config"][id]!
+    }
+    /// Antigravity: shared by its app and its `agy` CLI.
     var hooksFile: String {
-        configDir + ["claude": "/settings.json", "codex": "/hooks.json", "icode": "/hooks/hooks.yaml"][id]!
+        configDir + ["claude": "/settings.json", "codex": "/hooks.json", "icode": "/hooks/hooks.yaml",
+                     "antigravity": "/hooks.json"][id]!
     }
 
-    /// The agent is set up for this user (its config folder exists, or its app is installed).
+    /// Antigravity's hooks.json maps hook names to their events; ours is this one.
+    static let antigravityHook = "macsignal"
+
+    /// Our commands in an Antigravity hook, whose events list handlers or groups of them under a matcher.
+    static func antigravityCommands(in hook: Any?) -> [String] {
+        ((hook as? [String: Any])?.values.map { $0 } ?? [])
+            .flatMap { ($0 as? [[String: Any]] ?? []).flatMap { $0["hooks"] as? [[String: Any]] ?? [$0] } }
+            .compactMap { $0["command"] as? String }.filter(isOurs)
+    }
+
+    /// The agent is set up for this user (its config folder exists, or its app or Antigravity's CLI is installed).
     var detected: Bool {
-        let apps = ["claude": "com.anthropic.claudefordesktop", "codex": "com.openai.codex"]
-        return FileManager.default.fileExists(atPath: configDir)
-            || apps[id].flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) } != nil
+        FileManager.default.fileExists(atPath: configDir)
+            || agentApps[id].flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) } != nil
+            || (id == "antigravity" && AntigravityUsage.command != nil)
     }
 
     /// A hook command is ours: MacSignal at any path (the app may have moved).
@@ -179,6 +217,9 @@ struct Integration {
             return (try? text.components(separatedBy: "\n"))?.filter {
                 $0.contains("argv") && $0.contains("hook") && $0.contains("icode")
             } ?? []
+        }
+        if id == "antigravity" {
+            return Integration.antigravityCommands(in: (try? readJSON())?[Integration.antigravityHook])
         }
         guard let data = FileManager.default.contents(atPath: hooksFile),
               let hooks = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["hooks"] as? [String: Any] else { return [] }
@@ -208,12 +249,17 @@ struct Integration {
             try FileManager.default.createDirectory(atPath: configDir, withIntermediateDirectories: true)
             try Integration.save(config, to: path)
             try writeJSON(add: true)
+        case "antigravity": try writeAntigravityJSON(add: true)
         default: try writeJSON(add: true)
         }
     }
 
     func uninstall() throws {
-        if id == "icode" { try writeYAML(add: false) } else { try writeJSON(add: false) }
+        switch id {
+        case "icode": try writeYAML(add: false)
+        case "antigravity": try writeAntigravityJSON(add: false)
+        default: try writeJSON(add: false)
+        }
     }
 
     /// Keeps the user's original file once, next to it.
@@ -280,6 +326,28 @@ struct Integration {
             }
         }
         root["hooks"] = hooks.isEmpty ? nil : hooks
+        try writeRoot(root)
+    }
+
+    /// Antigravity hooks.json: {HookName: {Event: [handler] or [{"matcher", "hooks": [handler]}]}}.
+    /// Ours is the hook named `antigravityHook`; the user's hooks are kept as they are.
+    private func writeAntigravityJSON(add: Bool) throws {
+        var root = try readJSON()
+        if let existing = root[Integration.antigravityHook], Integration.antigravityCommands(in: existing).isEmpty {
+            throw IntegrationError(L("\(hooksFile) already has a hook named \"\(Integration.antigravityHook)\" that MacSignal did not add. Rename it, then try again.",
+                                     "\(hooksFile) 里已有一个不是 MacSignal 添加的「\(Integration.antigravityHook)」hook。请先给它改名再试。"))
+        }
+        var hook: [String: Any] = [:]
+        for (event, state, matcher) in events {
+            let handler: [String: Any] = ["type": "command", "command": command(state), "timeout": 5]
+            hook[event] = [matcher.map { ["matcher": $0, "hooks": [handler]] } ?? handler]
+        }
+        root[Integration.antigravityHook] = add ? hook : nil
+        try writeRoot(root)
+    }
+
+    /// Writes a JSON config back, keeping the user's original once.
+    private func writeRoot(_ root: [String: Any]) throws {
         try backup(hooksFile)
         try FileManager.default.createDirectory(atPath: configDir, withIntermediateDirectories: true)
         let data = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
@@ -324,11 +392,8 @@ struct Integration {
         var root = try readJSON()
         let now = Integration.statusLine(in: root)
         guard on ? (now == .none || now == .ours(current: false)) : now != .none && now != .theirs else { return }
-        try backup(hooksFile)
         root["statusLine"] = on ? ["type": "command", "command": Integration.statusLineCommand] : nil
-        try FileManager.default.createDirectory(atPath: configDir, withIntermediateDirectories: true)
-        let data = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        try Integration.save(data + Data("\n".utf8), to: hooksFile)
+        try writeRoot(root)
     }
 
     /// Codex runs hooks.json only with `[features] hooks = true` in config.toml.

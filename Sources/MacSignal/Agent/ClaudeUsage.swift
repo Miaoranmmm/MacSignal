@@ -163,36 +163,34 @@ final class ClaudeUsage {
         }
     }
 
-    /// Runs a command and returns its exit status and output; nil when it could not start or took
-    /// over 30 seconds.
-    private static func run(_ path: String, _ arguments: [String],
-                            environment: [String: String]? = nil) -> (status: Int32, output: Data)? {
+    /// Runs a command and returns its exit status, output and error output; nil when it could not
+    /// start or took over 30 seconds.
+    static func run(_ path: String, _ arguments: [String],
+                    environment: [String: String]? = nil) -> (status: Int32, output: Data, errors: Data)? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
         process.environment = environment
         // Away from any project, so no project MCP servers or settings come along.
         process.currentDirectoryURL = FileManager.default.temporaryDirectory
-        let pipe = Pipe()
+        let pipe = Pipe(), errorPipe = Pipe()
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
+        process.standardError = errorPipe
         let done = DispatchSemaphore(value: 0)
         process.terminationHandler = { _ in done.signal() }
         guard (try? process.run()) != nil else { return nil }
         // Read while it runs: output larger than the pipe buffer would otherwise block it.
-        var output = Data()
-        let read = DispatchSemaphore(value: 0)
-        DispatchQueue.global(qos: .utility).async {
-            output = pipe.fileHandleForReading.readDataToEndOfFile()
-            read.signal()
-        }
+        var output = Data(), errors = Data()
+        let read = DispatchGroup()
+        DispatchQueue.global(qos: .utility).async(group: read) { output = pipe.fileHandleForReading.readDataToEndOfFile() }
+        DispatchQueue.global(qos: .utility).async(group: read) { errors = errorPipe.fileHandleForReading.readDataToEndOfFile() }
         if done.wait(timeout: .now() + 30) == .timedOut {
             process.terminate()
             return nil
         }
         read.wait()
-        return (process.terminationStatus, output)
+        return (process.terminationStatus, output, errors)
     }
 
     /// The access token in Claude Code's stored login: {"claudeAiOauth": {"accessToken", "expiresAt"}},

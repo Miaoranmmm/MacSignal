@@ -28,6 +28,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var agentMenu = AgentMenuContent(receiver: receiver)
     private let quota = UsageLimits()
     private let claudeUsage = ClaudeUsage()
+    private let antigravityUsage = AntigravityUsage()
+    /// The Antigravity CLI is installed; looked up with the hooks, not on every redraw.
+    private var agyInstalled = AntigravityUsage.command != nil
     /// Agents with our hooks; any: the lamps and 「Agent 会话」 are shown.
     /// Set by refreshAgents (internal so tests can build the menu for either case).
     var hookedAgents: Set<String> {
@@ -55,7 +58,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         claudeUsage.onQuota = { [weak self] quota in
             if self?.quota.apply(quota) == true { self?.updateStatus() }
         }
+        antigravityUsage.onQuota = claudeUsage.onQuota
         claudeUsage.onSignedOutChange = { [weak self] in self?.updateStatus() }
+        antigravityUsage.onSignedOutChange = claudeUsage.onSignedOutChange
         mouseTap.onInterrupted = { [weak self] in self?.reconcileMouseTap() }
         reconcileMouseTap()
         refreshHooks()
@@ -67,8 +72,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notifications.addObserver(self, selector: #selector(didWake),
                                   name: NSWorkspace.didWakeNotification, object: nil)
         startSampling(rebaseline: true)
-        refreshClaudeUsage()
-        let usageTimer = Timer(timeInterval: ClaudeUsage.interval, repeats: true) { [weak self] _ in self?.refreshClaudeUsage() }
+        refreshUsage()
+        let usageTimer = Timer(timeInterval: ClaudeUsage.interval, repeats: true) { [weak self] _ in self?.refreshUsage() }
         RunLoop.main.add(usageTimer, forMode: .common)
     }
 
@@ -254,6 +259,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Shows or hides everything agent-related, and starts or stops the socket with it.
     func refreshAgents() {
         let agents = Set(Integration.all.filter(\.installed).map(\.id))
+        // `agy` installed since: read its quota now rather than at the next 5-minute read.
+        if agyInstalled != (AntigravityUsage.command != nil) { refreshUsage(only: "antigravity") }
         refreshStatusLine(claudeHooked: agents.contains("claude"))
         guard agents != hookedAgents else { return }
         let wasHooked = agentsHooked
@@ -276,11 +283,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Reads Claude Code's quota while its cell can show: at launch, every 5 minutes, after waking
-    /// and when 「AI 额度」 or Claude Code is checked (see ClaudeUsage).
-    private func refreshClaudeUsage() {
-        guard StatusModule.quota.isChecked, readings.quotaAgents.contains("claude") else { return }
-        claudeUsage.refresh()
+    /// Reads the quota MacSignal reads itself (Claude Code, Antigravity) while its cell can show: at
+    /// launch, every 5 minutes, after waking and when 「AI 额度」 or the agent is checked.
+    private func refreshUsage(only agent: String? = nil) {
+        agyInstalled = AntigravityUsage.command != nil
+        guard StatusModule.quota.isChecked else { return }
+        let agents = readings.quotaAgents.filter { agent == nil || $0 == agent }
+        if agents.contains("claude") { claudeUsage.refresh() }
+        if agents.contains("antigravity") { antigravityUsage.refresh() }
     }
 
     private func sessionsChanged() {
@@ -328,7 +338,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         refreshAgents()
-        if agent.id == "claude" { refreshClaudeUsage() }
+        refreshUsage(only: agent.id)
     }
 
     @objc private func clearSessions() {
@@ -358,7 +368,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         module.setChecked(!module.isChecked)
         if module == .quota {
             refreshStatusLine(claudeHooked: hookedAgents.contains("claude"))
-            refreshClaudeUsage()
+            refreshUsage()
         }
         updateStatus()
     }
@@ -372,9 +382,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// What the menu bar modules read now.
     private var readings: Readings {
         var r = Readings(snapshot: snapshot)
-        r.quotaAgents = ["codex", "claude"].filter { hookedAgents.contains($0) }
+        // Antigravity's quota is read with its CLI: without one there is nothing to show.
+        r.quotaAgents = ["codex", "claude", "antigravity"].filter {
+            hookedAgents.contains($0) && ($0 != "antigravity" || agyInstalled)
+        }
         r.quota = quota.byAgent
-        r.claudeSignedOut = claudeUsage.signedOut
+        r.signedOut = Set([claudeUsage.signedOut ? "claude" : nil, antigravityUsage.signedOut ? "antigravity" : nil].compactMap { $0 })
         r.lamps = agentsHooked ? receiver.sessions.counts.map { $0 > 0 } : nil
         r.redDimmed = redDimmed
         return r
@@ -551,7 +564,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func willSleep() { stopSampling() }
     @objc private func didWake() {
         startSampling(rebaseline: true)
-        refreshClaudeUsage()
+        refreshUsage()
     }
 
     private func stopSampling() {

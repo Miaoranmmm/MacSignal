@@ -3,7 +3,8 @@ import Foundation
 /// An agent's subscription quota, as the agent last reported it.
 /// Codex logs it with each model response (`token_count` events in its session log); Claude Code
 /// only passes it to a statusLine command. Both reach the app over the hook socket as "Q:" + JSON.
-/// The app also reads Claude Code's itself (ClaudeUsage), since only the terminal runs statusLine.
+/// The app also reads Claude Code's itself (ClaudeUsage), since only the terminal runs statusLine,
+/// and Antigravity's (AntigravityUsage), which its hooks are not given.
 struct AgentQuota: Codable, Equatable {
     struct Window: Codable, Equatable {
         /// Used share, 0–100.
@@ -12,11 +13,15 @@ struct AgentQuota: Codable, Equatable {
         var minutes: Int?
         /// When the window resets, Unix seconds.
         var resets: Double
+        /// The models the window counts, when the agent has a window per group of models
+        /// (Antigravity: 「Gemini」, 「Claude and GPT」).
+        var group: String? = nil
 
-        /// 「5 hours」, 「This week」.
+        /// 「5 hours」, 「This week」, 「Gemini · 5 hours」.
         var span: String {
-            minutes == 300 ? L("5 hours", "5 小时") : minutes == 10080 ? L("This week", "本周")
+            let length = minutes == 300 ? L("5 hours", "5 小时") : minutes == 10080 ? L("This week", "本周")
                 : minutes.map { L("\($0 / 60) hours", "\($0 / 60) 小时") } ?? L("Limit", "额度")
+            return group.map { "\($0) · \(length)" } ?? length
         }
 
         /// 「Nov 19, 15:24」, 「11月19日 15:24」.

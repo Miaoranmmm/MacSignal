@@ -50,8 +50,9 @@ enum StatusModule: String, CaseIterable {
                              fraction: nil, scaled: false, widest: "999W")]
         case .quota:
             // A cell per hooked agent that has reported once; past a reset it shows "—" until new data.
+            // Antigravity goes by its CLI's name, which keeps the cell as narrow as the others.
             return r.quotaAgents.compactMap { agent in
-                r.quota[agent].map { .percent(agent.uppercased(), $0.used(at: now)) }
+                r.quota[agent].map { .percent(agent == "antigravity" ? "AGY" : agent.uppercased(), $0.used(at: now)) }
             }
         case .light:
             return r.lamps.map { [.lamps(lit: $0, redDimmed: r.redDimmed)] } ?? []
@@ -77,11 +78,12 @@ struct Readings: Equatable {
     var snapshot = MetricsSnapshot.empty
     /// The Mac reports its power draw (a laptop that has the telemetry).
     var powerAvailable = PowerSampler.isAvailable
-    /// Hooked agents that report quota, in drawing order ("codex", "claude").
+    /// Hooked agents that report quota, in drawing order ("codex", "claude", "antigravity").
     var quotaAgents: [String] = []
     var quota: [String: AgentQuota] = [:]
-    /// Claude Code is signed out: its quota stays as last read until the user signs in again.
-    var claudeSignedOut = false
+    /// Agents signed out (Claude Code, Antigravity's `agy`): their quota stays as last read until
+    /// the user signs in again.
+    var signedOut: Set<String> = []
     /// Each lamp lit [waiting, working, unread done]; nil without an agent hooked up.
     var lamps: [Bool]?
     /// The red lamp is in the dark half of a blink.
@@ -109,8 +111,8 @@ extension Readings {
         }
         for agent in quotaAgents {
             let name = agentNames.first { $0.id == agent }?.name ?? agent
-            if agent == "claude", claudeSignedOut {
-                lines.append(L("\(name) usage: ", "\(name) 额度：") + Self.signInAgain)
+            if signedOut.contains(agent) {
+                lines.append(L("\(name) usage: ", "\(name) 额度：") + Self.signInAgain(agent))
                 continue
             }
             guard let quota = quota[agent] else { continue }
@@ -122,7 +124,10 @@ extension Readings {
         return lines
     }
 
-    static var signInAgain: String { L("sign in again: run claude in Terminal, then /login", "需重新登录：终端运行 claude 后输入 /login") }
+    static func signInAgain(_ agent: String) -> String {
+        agent == "antigravity" ? L("sign in: run agy in Terminal", "需登录：终端运行 agy 登录")
+            : L("sign in again: run claude in Terminal, then /login", "需重新登录：终端运行 claude 后输入 /login")
+    }
 
     /// 「Total 11.4 W · Battery 86%, charging, 40 min until full」
     static func describe(_ p: PowerReading) -> String {

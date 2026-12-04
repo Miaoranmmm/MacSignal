@@ -58,9 +58,9 @@ percentages.
 
 <table>
   <tr><th>Bars (default)</th></tr>
-  <tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/menu-bar-dark.png"><img alt="Bars" src="docs/menu-bar-light.png" width="540"></picture></td></tr>
+  <tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/menu-bar-dark.png"><img alt="Bars" src="docs/menu-bar-light.png" width="624"></picture></td></tr>
   <tr><th>Show Numbers</th></tr>
-  <tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/numbers-dark.png"><img alt="Numbers" src="docs/numbers-light.png" width="540"></picture></td></tr>
+  <tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/numbers-dark.png"><img alt="Numbers" src="docs/numbers-light.png" width="624"></picture></td></tr>
 </table>
 
 **The traffic light.** Each lamp counts the sessions of every connected agent, and several lamps
@@ -260,7 +260,7 @@ arrive within about half a second.
 ./scripts/test.sh
 build/MacSignal.app/Contents/MacOS/MacSignal --diagnose
 build/MacSignal.app/Contents/MacOS/MacSignal --render-preview build/preview.png \
-  --modules network,cpu,memory,power,quota,light --agents 1,2,0 --quota codex=26,claude=62
+  --modules network,cpu,memory,power,quota,light --agents 1,2,0 --quota codex=26,claude=62,antigravity=35
 ```
 
 `--diagnose` samples for a second, prints the readings and exits. `--render-preview` draws the

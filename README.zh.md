@@ -43,9 +43,9 @@ MacSignal 通过各个 agent 自己的 hook 接入：不套壳，不改 agent �
 
 <table>
   <tr><th>进度条（默认）</th></tr>
-  <tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/menu-bar-dark.png"><img alt="进度条" src="docs/menu-bar-light.png" width="540"></picture></td></tr>
+  <tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/menu-bar-dark.png"><img alt="进度条" src="docs/menu-bar-light.png" width="624"></picture></td></tr>
   <tr><th>显示数字</th></tr>
-  <tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/numbers-dark.png"><img alt="数字" src="docs/numbers-light.png" width="540"></picture></td></tr>
+  <tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/numbers-dark.png"><img alt="数字" src="docs/numbers-light.png" width="624"></picture></td></tr>
 </table>
 
 **红绿灯。** 每盏灯统计所有已接入 agent 的会话，几盏灯可以同时亮。
@@ -183,7 +183,7 @@ MacSignal 修改这些文件来添加 hook：
 ./scripts/test.sh
 build/MacSignal.app/Contents/MacOS/MacSignal --diagnose
 build/MacSignal.app/Contents/MacOS/MacSignal --render-preview build/preview.png \
-  --modules network,cpu,memory,power,quota,light --agents 1,2,0 --quota codex=26,claude=62
+  --modules network,cpu,memory,power,quota,light --agents 1,2,0 --quota codex=26,claude=62,antigravity=35
 ```
 
 `--diagnose` 采样一秒，打印读数后退出。`--render-preview` 用和菜单栏相同的绘制代码生成 2x PNG（本文的图都由它生成）：`--modules` 选择模块，`--agents 等待,工作中,完成未读` 点亮红绿灯，`--quota agent=百分比` 给出额度，`--numbers` 显示百分比，`--light` 按浅色菜单栏绘制，`--sleep`画出防止睡眠的竖条。
